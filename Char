@@ -1,0 +1,411 @@
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+if game.CoreGui:FindFirstChild("AvatarChangerUI") then
+    game.CoreGui.AvatarChangerUI:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "AvatarChangerUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = game:GetService("CoreGui") 
+
+-- ==========================================
+-- MAIN DRAGGING UI
+-- ==========================================
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 250, 0, 250)
+MainFrame.Position = UDim2.new(0.5, -125, 0.5, -125)
+MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, 0, 0, 25)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "Avatar Changer + Console"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextSize = 14
+TitleLabel.Parent = MainFrame
+
+local IDInput = Instance.new("TextBox")
+IDInput.Size = UDim2.new(1, -50, 0, 30) 
+IDInput.Position = UDim2.new(0, 25, 0, 35)
+IDInput.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+IDInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+IDInput.PlaceholderText = "Enter Roblox ID here"
+IDInput.Text = ""
+IDInput.Font = Enum.Font.Gotham
+IDInput.TextSize = 13
+IDInput.ClearTextOnFocus = false
+IDInput.Parent = MainFrame
+
+local InputCorner = Instance.new("UICorner")
+InputCorner.CornerRadius = UDim.new(0, 4)
+InputCorner.Parent = IDInput
+
+local ExecuteButton = Instance.new("TextButton")
+ExecuteButton.Size = UDim2.new(1, -50, 0, 30)
+ExecuteButton.Position = UDim2.new(0, 25, 0, 75)
+ExecuteButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+ExecuteButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ExecuteButton.Text = "Execute / Swap"
+ExecuteButton.Font = Enum.Font.GothamBold
+ExecuteButton.TextSize = 13
+ExecuteButton.Parent = MainFrame
+
+local ButtonCorner = Instance.new("UICorner")
+ButtonCorner.CornerRadius = UDim.new(0, 4)
+ButtonCorner.Parent = ExecuteButton
+
+-- ==========================================
+-- SIZE DRAGGING LOGIC
+-- ==========================================
+local ResizeHandle = Instance.new("TextButton")
+ResizeHandle.Size = UDim2.new(0, 25, 0, 25)
+ResizeHandle.Position = UDim2.new(1, -25, 1, -25)
+ResizeHandle.BackgroundTransparency = 1
+ResizeHandle.Text = "↘"
+ResizeHandle.TextSize = 18
+ResizeHandle.TextColor3 = Color3.fromRGB(150, 150, 150)
+ResizeHandle.Parent = MainFrame
+
+local isResizing = false
+local dragStartPos, startFrameSize
+
+ResizeHandle.MouseButton1Down:Connect(function()
+    isResizing = true
+    local mouse = LocalPlayer:GetMouse()
+    dragStartPos = Vector2.new(mouse.X, mouse.Y)
+    startFrameSize = MainFrame.AbsoluteSize
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then isResizing = false end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if isResizing and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local mouse = LocalPlayer:GetMouse()
+        local delta = Vector2.new(mouse.X, mouse.Y) - dragStartPos
+        MainFrame.Size = UDim2.new(0, math.max(220, startFrameSize.X + delta.X), 0, math.max(200, startFrameSize.Y + delta.Y))
+    end
+end)
+
+-- ==========================================
+-- CONSOLE LOGIC
+-- ==========================================
+local ConsoleFrame = Instance.new("ScrollingFrame")
+ConsoleFrame.Size = UDim2.new(1, -20, 1, -120) 
+ConsoleFrame.Position = UDim2.new(0, 10, 0, 115)
+ConsoleFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+ConsoleFrame.BorderSizePixel = 0
+ConsoleFrame.ScrollBarThickness = 4
+ConsoleFrame.Parent = MainFrame
+
+local ConsoleListLayout = Instance.new("UIListLayout")
+ConsoleListLayout.Parent = ConsoleFrame
+ConsoleListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local logCount = 0
+local function Log(msg, isError)
+    local color = isError and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(150, 255, 150)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 16)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "> " .. tostring(msg)
+    lbl.TextColor3 = color
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Font = Enum.Font.Code
+    lbl.TextSize = 12
+    lbl.LayoutOrder = logCount
+    lbl.Parent = ConsoleFrame
+    
+    logCount = logCount + 1
+    ConsoleFrame.CanvasSize = UDim2.new(0, 0, 0, logCount * 16)
+    ConsoleFrame.CanvasPosition = Vector2.new(0, 99999)
+end
+
+-- ==========================================
+-- MANUAL ACCESSORY WELDING
+-- ==========================================
+local function forceAttachAccessory(accessory, character)
+    accessory.Parent = character
+    local handle = accessory:FindFirstChild("Handle")
+    if not handle then return end
+    
+    local accAttachment = handle:FindFirstChildOfClass("Attachment")
+    if not accAttachment then return end
+    
+    local charAttachment
+    for _, desc in ipairs(character:GetDescendants()) do
+        if desc:IsA("Attachment") and desc.Name == accAttachment.Name then
+            charAttachment = desc
+            break
+        end
+    end
+    
+    if charAttachment then
+        local weld = Instance.new("Weld")
+        weld.Name = "AccessoryWeld"
+        weld.Part0 = charAttachment.Parent
+        weld.Part1 = handle
+        weld.C0 = charAttachment.CFrame
+        weld.C1 = accAttachment.CFrame
+        weld.Parent = handle
+    end
+end
+
+-- ==========================================
+-- ULTIMATE NATIVE SKELETON SHIFTER
+-- ==========================================
+local R15_PARTS = {
+    ["Head"] = true, ["UpperTorso"] = true, ["LowerTorso"] = true,
+    ["LeftUpperArm"] = true, ["LeftLowerArm"] = true, ["LeftHand"] = true,
+    ["RightUpperArm"] = true, ["RightLowerArm"] = true, ["RightHand"] = true,
+    ["LeftUpperLeg"] = true, ["LeftLowerLeg"] = true, ["LeftFoot"] = true,
+    ["RightUpperLeg"] = true, ["RightLowerLeg"] = true, ["RightFoot"] = true
+}
+
+local function applyAvatarLocally(character, outfitTable, scalesTable, headlessParam)
+    local humanoid = character:WaitForChild("Humanoid", 5)
+    if not humanoid then return end
+    
+    local isR15 = humanoid.RigType == Enum.HumanoidRigType.R15
+
+    local myHead = character:FindFirstChild("Head")
+    if myHead then myHead.Transparency = 0 end
+
+    -- [NEW FIX]: Pre-check which replacement limbs the target actually has
+    local replacementLimbs = {}
+    for _, itemTemplate in ipairs(outfitTable) do
+        if itemTemplate:IsA("MeshPart") and R15_PARTS[itemTemplate.Name] then
+            replacementLimbs[itemTemplate.Name] = true
+        end
+    end
+
+    -- 1. NATIVE BONE SHIFTER (Fixes the wide/floating limbs perfectly)
+    if isR15 then
+        Log("Rearranging skeleton joints...", false)
+        
+        -- Steal joint spacing from the slender target's downloaded limbs
+        for _, item in ipairs(outfitTable) do
+            if item:IsA("MeshPart") and R15_PARTS[item.Name] then
+                local realPart = character:FindFirstChild(item.Name)
+                if realPart then
+                    -- Copy the new skinny joint offsets exactly!
+                    for _, att in ipairs(item:GetChildren()) do
+                        if att:IsA("Attachment") and string.find(att.Name, "RigAttachment") then
+                            local realAtt = realPart:FindFirstChild(att.Name)
+                            if realAtt then
+                                realAtt.CFrame = att.CFrame
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        
+        -- Force your skeleton to mathematically snap to the new skinny joints!
+        for _, motor in ipairs(character:GetDescendants()) do
+            if motor:IsA("Motor6D") then
+                local rigAttName = motor.Name .. "RigAttachment"
+                
+                if motor.Part0 then
+                    local att0 = motor.Part0:FindFirstChild(rigAttName)
+                    if att0 then motor.C0 = att0.CFrame end
+                end
+                
+                if motor.Part1 then
+                    local att1 = motor.Part1:FindFirstChild(rigAttName)
+                    if att1 then motor.C1 = att1.CFrame end
+                end
+            end
+        end
+    end
+
+    -- 2. Clean old outfit & prep real limbs
+    for _, item in ipairs(character:GetChildren()) do
+        if item:IsA("Accessory") or item:IsA("Shirt") or item:IsA("Pants") 
+        or item:IsA("ShirtGraphic") or item:IsA("BodyColors") or item:IsA("CharacterMesh") then
+            item:Destroy()
+        end
+        
+        -- [NEW FIX]: Only hide the real limbs making room for the fakes IF we have a fake replacement!
+        if isR15 and R15_PARTS[item.Name] and (item:IsA("MeshPart") or item:IsA("Part")) then
+            if replacementLimbs[item.Name] then
+                item.Transparency = 1
+                for _, child in ipairs(item:GetChildren()) do
+                     if child:IsA("Decal") or child:IsA("SurfaceAppearance") or child:IsA("Texture") then
+                         child.Transparency = 1
+                     end
+                end
+            else
+                -- Maintain visibility if there's no replacement
+                item.Transparency = 0
+                for _, child in ipairs(item:GetChildren()) do
+                     if child:IsA("Decal") or child:IsA("SurfaceAppearance") or child:IsA("Texture") then
+                         child.Transparency = 0
+                     end
+                end
+            end
+        end
+        
+        if string.sub(item.Name, 1, 9) == "FakeLimb_" then
+            item:Destroy()
+        end
+    end
+
+    -- 3. Apply Target Outfit & Perfect Fake Limbs
+    for _, itemTemplate in ipairs(outfitTable) do
+        local item = itemTemplate:Clone()
+        if item:IsA("Decal") then continue end 
+        
+        if item:IsA("Accessory") then
+            forceAttachAccessory(item, character)
+            
+        elseif item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic") or item:IsA("BodyColors") then
+            item.Parent = character
+            
+        elseif item:IsA("CharacterMesh") then
+            if not isR15 then item.Parent = character else item:Destroy() end
+            
+        elseif item:IsA("MeshPart") or item:IsA("Part") then
+            if isR15 and R15_PARTS[item.Name] then
+                -- Weld the custom shaped limb perfectly!
+                local realLimb = character:FindFirstChild(item.Name)
+                if realLimb then
+                    for _, bad in ipairs(item:GetChildren()) do
+                        if bad:IsA("Motor6D") or bad:IsA("Weld") or bad:IsA("Script") then bad:Destroy() end
+                    end
+                    
+                    item.Massless = true
+                    item.CanCollide = false
+                    item.Anchored = false
+                    if item:IsA("BasePart") then
+                        item.CanTouch = false
+                        item.CanQuery = false
+                    end
+                    
+                    local weld = Instance.new("Weld")
+                    weld.Name = "FakeLimbWeld"
+                    weld.Part0 = realLimb
+                    weld.Part1 = item
+                    weld.C0 = CFrame.new()
+                    weld.C1 = CFrame.new()
+                    weld.Parent = item
+                    
+                    item.Name = "FakeLimb_" .. item.Name 
+                    item.Parent = character
+                else
+                    item:Destroy()
+                end
+            else
+                item:Destroy()
+            end
+        else
+            item:Destroy()
+        end
+    end
+    
+    -- 4. Apply The Face
+    for _, itemTemplate in ipairs(outfitTable) do
+        local item = itemTemplate:Clone()
+        if item:IsA("Decal") then
+            local targetHead = character:FindFirstChild("FakeLimb_Head") or character:FindFirstChild("Head")
+            if targetHead then
+                item.Parent = targetHead
+            else
+                item:Destroy()
+            end
+        end
+    end
+    
+    -- 5. Absolutely-certain Headless check
+    if headlessParam and myHead then
+        myHead.Transparency = 1
+        for _, child in ipairs(myHead:GetChildren()) do
+            if child:IsA("Decal") or child:IsA("SurfaceAppearance") then
+                child.Transparency = 1
+            end
+        end
+        local fakeHead = character:FindFirstChild("FakeLimb_Head")
+        if fakeHead then fakeHead.Transparency = 1 end
+    end
+    
+    Log("Native Limbs and Outfit successfully applied!", false)
+end
+
+-- ==========================================
+-- BUTTON EXECUTION LOGIC
+-- ==========================================
+ExecuteButton.MouseButton1Click:Connect(function()
+    local targetUserId = tonumber(IDInput.Text)
+    if not targetUserId then
+        Log("Invalid user ID entered.", true)
+        return
+    end
+
+    Log("--- New Swap ---")
+    Log("Fetching Scales and Body Types...", false)
+    
+    local successDesc, desc = pcall(function()
+        return Players:GetHumanoidDescriptionFromUserId(targetUserId)
+    end)
+    
+    local outfitTargetHeadless = false
+    local tempScales = {}
+    
+    if successDesc and desc then
+        tempScales = {
+            BodyDepthScale = desc.DepthScale,
+            BodyHeightScale = desc.HeightScale,
+            BodyWidthScale = desc.WidthScale,
+            BodyProportionScale = desc.ProportionScale,
+            BodyTypeScale = desc.BodyTypeScale,
+            HeadScale = desc.HeadScale
+        }
+        if desc.Head == 13408224 or desc.Head == 201115856 then
+            outfitTargetHeadless = true
+            Log("Target is HEADLESS!", false)
+        end
+    end
+
+    Log("Downloading 3D Meshes...", false)
+    local success, appearance = pcall(function()
+        return Players:GetCharacterAppearanceAsync(targetUserId)
+    end)
+
+    if not success or not appearance then
+        Log("Failed to fetch clothing.", true)
+        return
+    end
+
+    local tempOutfit = {}
+    for _, item in ipairs(appearance:GetChildren()) do
+        item.Archivable = true
+        table.insert(tempOutfit, item:Clone())
+        if item.Name == "Head" and item:IsA("MeshPart") then
+            if item.Size.Y < 0.2 or string.find(item.MeshId or "", "13408224") then
+                outfitTargetHeadless = true
+            end
+        end
+    end
+    appearance:Destroy()
+    
+    if LocalPlayer.Character then 
+        applyAvatarLocally(LocalPlayer.Character, tempOutfit, tempScales, outfitTargetHeadless) 
+    else
+        Log("No active character found. Spawn in first!", true)
+    end
+end)
+
+Log("Native Body-Shifter Loaded.")
